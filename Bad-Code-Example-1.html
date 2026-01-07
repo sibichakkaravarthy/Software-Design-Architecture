@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Course Registration System</title>
+</head>
+<body>
+    <h1>Course Registration System</h1>
+    <!--<p>Check your browser console to see output</p> -->
+    
+    <script>
+        
+let courses = [];
+let students = [];
+let registrations = [];
+let courseIdCounter = 1;
+let studentIdCounter = 1;
+let registrationIdCounter = 1;
+
+const MAX_CAPACITY = 30;
+const ADMIN_PASSWORD = "admin123";
+const DATABASE_URL = "mysql://localhost:3306/school";
+
+function addCourse(courseName, instructor) {
+  if (!courseName || courseName.length < 3) {
+    console.log("ERROR: Course name too short!");
+    return;
+  }
+  
+  let course = {
+    id: courseIdCounter++,
+    name: courseName,
+    instructor: instructor,
+    capacity: 30,
+    enrolled: 0
+  };
+  
+  courses.push(course);
+  console.log(" Course added: " + courseName);
+  console.log("Total courses: " + courses.length);
+  saveToDatabase();
+}
+
+function viewCourses() {
+  console.log("\n AVAILABLE COURSES:");
+  console.log("====================");
+  
+  for (let i = 0; i < courses.length; i++) {
+    let c = courses[i];
+    let available = 30 - c.enrolled;
+    
+    console.log("ID: " + c.id);
+    console.log("Name: " + c.name);
+    console.log("Instructor: " + c.instructor);
+    console.log("Available seats: " + available + "/30");
+    console.log("---");
+  }
+}
+
+function addStudent(name, email) {
+  if (!email.includes("@")) {
+    console.log("ERROR: Invalid email!");
+    return;
+  }
+  
+  for (let i = 0; i < students.length; i++) {
+    if (students[i].email === email) {
+      console.log("ERROR: Email already exists!");
+      return;
+    }
+  }
+  
+  let student = {
+    id: studentIdCounter++,
+    name: name,
+    email: email,
+    registeredCourses: []
+  };
+  
+  students.push(student);
+  console.log(" Student added: " + name);
+  saveToDatabase();
+}
+
+function registerStudentForCourse(studentId, courseId) {
+  let student = null;
+  for (let i = 0; i < students.length; i++) {
+    if (students[i].id === studentId) {
+      student = students[i];
+      break;
+    }
+  }
+  
+  if (!student) {
+    console.log("ERROR: Student not found!");
+    return;
+  }
+  
+  let course = null;
+  for (let i = 0; i < courses.length; i++) {
+    if (courses[i].id === courseId) {
+      course = courses[i];
+      break;
+    }
+  }
+  
+  if (!course) {
+    console.log("ERROR: Course not found!");
+    return;
+  }
+  
+  if (course.enrolled >= 30) {
+    console.log("ERROR: Course is full!");
+    return;
+  }
+  
+  for (let i = 0; i < registrations.length; i++) {
+    if (registrations[i].studentId === studentId && 
+        registrations[i].courseId === courseId) {
+      console.log("ERROR: Already registered!");
+      return;
+    }
+  }
+  
+  let registration = {
+    id: registrationIdCounter++,
+    studentId: studentId,
+    courseId: courseId,
+    registeredAt: new Date()
+  };
+  
+  registrations.push(registration);
+  course.enrolled++;
+  student.registeredCourses.push(courseId);
+  
+  console.log(" " + student.name + " registered for " + course.name);
+  console.log(" Sending email to " + student.email);
+  console.log("Subject: Registration Confirmation");
+  console.log("Body: You are registered for " + course.name);
+  
+  saveToDatabase();
+}
+
+function viewStudentCourses(studentId) {
+  let student = null;
+  for (let i = 0; i < students.length; i++) {
+    if (students[i].id === studentId) {
+      student = students[i];
+      break;
+    }
+  }
+  
+  if (!student) {
+    console.log("ERROR: Student not found!");
+    return;
+  }
+  
+  console.log("\n " + student.name + "'s Courses:");
+  console.log("====================");
+  
+  for (let i = 0; i < student.registeredCourses.length; i++) {
+    let courseId = student.registeredCourses[i];
+    
+    for (let j = 0; j < courses.length; j++) {
+      if (courses[j].id === courseId) {
+        console.log("- " + courses[j].name + " (Instructor: " + courses[j].instructor + ")");
+        break;
+      }
+    }
+  }
+}
+
+function dropCourse(studentId, courseId) {
+  let student = null;
+  for (let i = 0; i < students.length; i++) {
+    if (students[i].id === studentId) {
+      student = students[i];
+      break;
+    }
+  }
+  
+  if (!student) {
+    console.log("ERROR: Student not found!");
+    return;
+  }
+  
+  let course = null;
+  for (let i = 0; i < courses.length; i++) {
+    if (courses[i].id === courseId) {
+      course = courses[i];
+      break;
+    }
+  }
+  
+  if (!course) {
+    console.log("ERROR: Course not found!");
+    return;
+  }
+  
+  let found = false;
+  for (let i = 0; i < registrations.length; i++) {
+    if (registrations[i].studentId === studentId && 
+        registrations[i].courseId === courseId) {
+      registrations.splice(i, 1);
+      found = true;
+      break;
+    }
+  }
+  
+  if (!found) {
+    console.log("ERROR: Not registered for this course!");
+    return;
+  }
+  
+  course.enrolled--;
+  
+  for (let i = 0; i < student.registeredCourses.length; i++) {
+    if (student.registeredCourses[i] === courseId) {
+      student.registeredCourses.splice(i, 1);
+      break;
+    }
+  }
+  
+  console.log(" Dropped " + course.name);
+  saveToDatabase();
+}
+
+function saveToDatabase() {
+  console.log(" Saving to database...");
+}
+
+function updateCourseCapacity(courseId, newCapacity) {
+  let course = null;
+  for (let i = 0; i < courses.length; i++) {
+    if (courses[i].id === courseId) {
+      course = courses[i];
+      break;
+    }
+  }
+  
+  if (!course) {
+    console.log("ERROR: Course not found!");
+    return;
+  }
+  
+  course.capacity = newCapacity;
+  console.log("Updated capacity to " + newCapacity);
+}
+
+console.log("COURSE REGISTRATION SYSTEM");
+console.log("================================\n");
+
+addCourse("Software Design", "Dr. Hari Kishan");
+addCourse("Data Structures", "Dr. Hari Seetha");
+addCourse("Web Development", "Dr. Hari Kiran");
+
+viewCourses();
+
+addStudent("A Kumar", "akumar@gmail.com");
+addStudent("B Patel", "bpatel@gmail.com");
+addStudent("C Singh", " csingh@gmail.com");
+
+console.log("\n REGISTRATIONS:");
+console.log("==================");
+registerStudentForCourse(1, 1);
+registerStudentForCourse(1, 2);
+registerStudentForCourse(2, 1);
+
+viewStudentCourses(1);
+
+console.log("\n DROPPING COURSE:");
+console.log("==================");
+dropCourse(1, 2);
+
+viewStudentCourses(1);
+    </script>
+</body>
+</html>
